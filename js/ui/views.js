@@ -258,7 +258,6 @@ export function groupView(id) {
     ...s.expenses.map((record) => ({ kind: 'expense', record })),
     ...s.settlements.map((record) => ({ kind: 'settlement', record, effect: record.to === ME ? -record.amount : record.from === ME ? record.amount : 0 })),
   ].sort(m.byRecent);
-  const people = real ? real.members.map((mid) => `<div class="row"><div class="avatar" style="${avatarStyle(mid)}">${esc(initial(who(mid)))}</div><div class="main"><div class="title">${esc(who(mid))}</div></div></div>`).join('') : '';
   const sum = s.debts.length ? s.debts.map((d) => `<div>${debtLine(d)}</div>`).join('') : `<div class="muted">${items.length ? 'You are all settled up' : 'No expenses yet'}</div>`;
   const n = real ? real.members.length : 0;
   const banner = `<header class="banner" style="${real ? artStyle(id) : 'background:linear-gradient(135deg,#1ec2a0 50%,#8a58d0 50%)'}">
@@ -273,7 +272,7 @@ export function groupView(id) {
       ${real ? `<button data-act="sheet" data-sheet="members" data-id="${id}">${icon('users', 16)} People</button>` : ''}
     </div>
     <div class="content group-expenses">${paged(items, (chunk, prev) => timeline(chunk, false, false, prev))}${items.length ? '' : empty('Nothing here yet', 'Tap Add expense to add the first one.')}
-    ${real ? `<div class="section-title">Members</div>${people}<div class="btn-row" style="margin-top:18px"><button class="btn danger block" data-act="delete-group" data-id="${id}">Delete group</button></div>` : ''}</div>`;
+    ${real ? `<div class="btn-row" style="margin-top:18px"><button class="btn danger block" data-act="delete-group" data-id="${id}">Delete group</button></div>` : ''}</div>`;
   return { bar: '', body, fab: true };
 }
 
