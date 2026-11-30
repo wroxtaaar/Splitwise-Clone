@@ -93,6 +93,15 @@ export function removeRecord(coll, id) {
   emit('local');
 }
 
+/** Delete several expenses/payments at once (one change event). `pairs` are [collection, id]. */
+export function removeMany(pairs) {
+  const now = Date.now();
+  for (const [coll, id] of pairs) {
+    if (coll === 'expenses' || coll === 'settlements') tombstone(coll, id, now); // nothing else is deleted this way
+  }
+  emit('local');
+}
+
 /** Deleting a group deletes its expenses and payments too, like Splitwise. */
 export function removeGroup(id) {
   const now = Date.now();

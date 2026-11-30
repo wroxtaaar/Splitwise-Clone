@@ -559,3 +559,11 @@ body { font-family: Lato, system-ui, -apple-system, 'Segoe UI', Roboto, sans-ser
 
 /* "Show more" marker at the end of a long list (auto-loads when scrolled near) */
 .more { padding: 6px 0 22px; }
+
+
+/* ---- select several rows to delete them ---- */
+.row { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.row.selected { --sel: color-mix(in srgb, var(--accent) 20%, var(--bg)); background: var(--sel); box-shadow: -10px 0 0 var(--sel), 10px 0 0 var(--sel); border-radius: 4px; }
+.selbar { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), 496px); bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.selbar .count { flex: 1; font-weight: 600; }
+.selbar .btn { padding: 9px 18px; font-size: 14px; }

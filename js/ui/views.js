@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import * as m from '../model.js';
 import { getStatus, statusText } from '../sync.js';
 import { getSession } from '../auth.js';
+import { isSelected, keyOf } from './selection.js';
 import { esc, icon, money, dayOf, monthShort, monthLong, prettyDate, artStyle, artTile, avatarStyle, initial, cat, catTile } from './util.js';
 
 const who = (id) => m.personName(id);
@@ -52,10 +53,11 @@ export function listTitle(e) {
   return e.description;
 }
 
-function expenseRow(e, { effect, showGroup = true } = {}) {
+function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
   const g = e.groupId && store.getRecord('groups', e.groupId);
   const eff = effect === undefined ? m.myEffectOn(e) : effect;
-  return `<button class="row" data-act="open" data-view="expense" data-id="${e.id}">
+  const pick = selectable ? ` data-sel="${keyOf('expenses', e.id)}"` : ''; // long press selects, then taps tick rows
+  return `<button class="row${selectable && isSelected('expenses', e.id) ? ' selected' : ''}" data-act="open" data-view="expense" data-id="${e.id}"${pick}>
     <div class="datebox">${monthShort(e.date)}<b>${dayOf(e.date)}</b></div>${catTile(e.description, 44, 26, e.category)}
     <div class="main"><div class="title">${esc(listTitle(e))}</div>
     <div class="sub">${who(e.payer)} paid ${money(e.amount)}${showGroup && g ? ' · ' + esc(g.name) : ''}</div></div>
@@ -63,7 +65,7 @@ function expenseRow(e, { effect, showGroup = true } = {}) {
 }
 
 function settlementRow(s, effect) {
-  return `<button class="row" data-act="open" data-view="settlement" data-id="${s.id}">
+  return `<button class="row${isSelected('settlements', s.id) ? ' selected' : ''}" data-act="open" data-view="settlement" data-id="${s.id}" data-sel="${keyOf('settlements', s.id)}">
     <div class="datebox muted">${icon('swap', 22)}</div>
     <div class="main"><div class="title">${who(s.from)} paid ${whoLower(s.to)}</div><div class="sub">${prettyDate(s.date)}</div></div>
     <div class="end"><b class="${effect > 0 ? 'pos' : effect < 0 ? 'neg' : ''}">${money(s.amount)}</b></div></button>`;
@@ -329,7 +331,7 @@ export function searchResults(query) {
   if (!q) return '';
   const g = m.allGroups().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="group" data-id="${x.id}"><div class="art small" style="${artStyle(x.id)}">${icon('users', 22)}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
   const f = m.friends().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="friend" data-id="${x.id}"><div class="avatar" style="${avatarStyle(x.id)}">${esc(initial(x.name))}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
-  const e = store.expenses().filter((x) => x.description.toLowerCase().includes(q) || (x.notes || '').toLowerCase().includes(q)).sort(m.byRecent).slice(0, 30).map((x) => expenseRow(x));
+  const e = store.expenses().filter((x) => x.description.toLowerCase().includes(q) || (x.notes || '').toLowerCase().includes(q)).sort(m.byRecent).slice(0, 30).map((x) => expenseRow(x, { selectable: false }));
   const section = (t, a) => (a.length ? `<div class="section-title">${t}</div>${a.join('')}` : '');
   return section('Groups', g) + section('Friends', f) + section('Expenses', e) || empty('No matches', 'Try a different word.');
 }

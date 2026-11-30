@@ -8,6 +8,7 @@ import * as views from './ui/views.js';
 import { openSheet, sheetOpen, closeSheets, closeTopSheet } from './ui/sheets.js';
 import { parseSplitwise } from './importer.js';
 import { icon, toast, confirmDialog } from './ui/util.js';
+import * as sel from './ui/selection.js';
 
 // mode: which full-screen state the app is in. Only 'app' shows the tabs and lists.
 const ui = { tab: 'groups', nav: [], hideSettled: false, mode: 'splash' };
@@ -26,6 +27,8 @@ let queued = false;
 export function render() {
   if (ui.mode !== 'app') return;
   const key = ui.tab + '/' + ui.nav.map((n) => n.view + n.id).join('/');
+  if (key !== lastKey) sel.clear(); // leaving a page drops what was ticked on it
+  sel.prune((coll, id) => Boolean(store.getRecord(coll, id)));
   const y = key === lastKey ? window.scrollY : 0;
   views.startPaging(key === lastKey ? views.pagedCount() : 0); // a re-render keeps the rows already loaded
   let s = screen();
@@ -38,8 +41,11 @@ export function render() {
   // like Splitwise, the tab bar stays visible inside a group or a friend's page
   const tabs = cur && cur.view !== 'group' && cur.view !== 'friend' ? '' : `<nav class="tabs">${TABS.map(([id, label, ic]) => `<button class="tab ${ui.tab === id ? 'active' : ''}" data-act="tab" data-tab="${id}">${icon(ic)}<span>${label}</span></button>`).join('')}</nav>`;
   const ctx = cur?.view === 'group' ? ` data-group="${cur.id}"` : cur?.view === 'friend' ? ` data-friend="${cur.id}"` : '';
-  const fab = s.fab ? `<button class="fab" data-act="sheet" data-sheet="expense"${ctx}>${icon('receipt', 24)} Add expense</button>` : '';
-  root.innerHTML = s.bar + s.body + fab + tabs;
+  const fab = s.fab && !sel.selected.size ? `<button class="fab" data-act="sheet" data-sheet="expense"${ctx}>${icon('receipt', 24)} Add expense</button>` : '';
+  const selbar = sel.selected.size
+    ? `<div class="selbar" role="toolbar" aria-label="Selected items"><span class="count">${sel.countText(sel.selected.size)}</span><button class="btn danger" data-act="sel-delete">Delete</button><button class="btn" data-act="sel-cancel">Cancel</button></div>`
+    : '';
+  root.innerHTML = s.bar + s.body + fab + selbar + tabs;
   window.scrollTo(0, y);
   lastKey = key;
   watchMore();
@@ -99,6 +105,12 @@ window.addEventListener('popstate', (e) => {
     history.pushState({ d: ui.nav.length }, '');
     return;
   }
+  if (sel.selected.size) { // back cancels a selection and stays on the same page
+    sel.clear();
+    history.pushState({ d: ui.nav.length }, '');
+    render();
+    return;
+  }
   const d = e.state?.d ?? 0;
   if (d < 0) {
     // At the root of a tab. Friends / Activity / Account: Back goes Home (Groups) first; only Back on Home leaves the app.
@@ -123,6 +135,7 @@ window.addEventListener('popstate', (e) => {
   App.addListener('backButton', () => {
     if (ui.mode !== 'app') { App.exitApp(); return; }
     if (sheetOpen()) { closeTopSheet(); return; }
+    if (sel.selected.size) { sel.clear(); render(); return; }
     if (ui.nav.length) { ui.nav.pop(); render(); return; }
     if (ui.tab !== 'groups') { ui.tab = 'groups'; render(); window.scrollTo(0, 0); return; }
     App.exitApp();
@@ -218,7 +231,43 @@ function leaveToLogin(message) {
 sync.onAuthLost(() => leaveToLogin('Your session expired. Please sign in again.'));
 
 // ---- actions ----
+// ---- select several rows: long press ticks a row, then taps tick or untick others ----
+let pressTimer = null;
+let pressStart = null;
+let suppressClick = false;
+const LONG_PRESS_MS = 450;
+const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+
+document.addEventListener('pointerdown', (e) => {
+  const row = ui.mode === 'app' ? e.target.closest?.('[data-sel]') : null;
+  if (!row) return;
+  pressStart = { x: e.clientX, y: e.clientY };
+  cancelPress();
+  pressTimer = setTimeout(() => {
+    pressTimer = null;
+    const [coll, id] = sel.splitKey(row.dataset.sel);
+    sel.select(coll, id);
+    suppressClick = true; // the finger lifting after a long press must not also open the row
+    navigator.vibrate?.(15);
+    render();
+  }, LONG_PRESS_MS);
+}, { passive: true });
+document.addEventListener('pointermove', (e) => {
+  if (pressTimer && pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) cancelPress(); // scrolling
+}, { passive: true });
+document.addEventListener('pointerup', () => { cancelPress(); setTimeout(() => { suppressClick = false; }, 120); });
+document.addEventListener('pointercancel', cancelPress);
+document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('[data-sel]')) e.preventDefault(); });
+
 document.addEventListener('click', async (e) => {
+  if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  const row = e.target.closest('[data-sel]');
+  if (row && sel.selected.size) { // selecting: a tap ticks or unticks the row instead of opening it
+    const [coll, id] = sel.splitKey(row.dataset.sel);
+    sel.toggle(coll, id);
+    render();
+    return;
+  }
   const t = e.target.closest('[data-act]');
   if (!t) return;
   const d = t.dataset;
@@ -239,6 +288,17 @@ document.addEventListener('click', async (e) => {
     case 'toggle-settled-friends': ui.showSettledFriends = !ui.showSettledFriends; render(); break;
     case 'toggle-settled': ui.hideSettled = !ui.hideSettled; toast(ui.hideSettled ? 'Hiding settled groups' : 'Showing all groups'); render(); break;
     case 'theme': store.setSettings({ theme: d.v }); break;
+    case 'sel-cancel': sel.clear(); render(); break;
+    case 'sel-delete': {
+      const n = sel.selected.size;
+      if (n && await confirmDialog(sel.confirmText(n))) {
+        store.removeMany([...sel.selected].map(sel.splitKey));
+        sel.clear();
+        render();
+        toast(sel.doneText(n));
+      }
+      break;
+    }
     case 'delete-expense':
       if (await confirmDialog('Delete this expense?')) { store.removeRecord('expenses', d.id); toast('Expense deleted'); }
       break;

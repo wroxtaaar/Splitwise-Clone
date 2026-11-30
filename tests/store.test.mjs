@@ -77,3 +77,21 @@ test('mergePerson moves expenses, payments and memberships to the other person',
   assert.deepEqual(store.getRecord('groups', g).members, ['me', a]);
   assert.equal(store.getRecord('people', b), null);
 });
+
+test('removeMany deletes the chosen expenses and payments in one go and nothing else', () => {
+  store.init('t-many');
+  const g = store.put('groups', { name: 'G', members: ['me'] });
+  const e1 = store.put('expenses', { description: 'a', amount: 100, payer: 'me', splits: { me: 100 }, date: '2026-01-01', groupId: g });
+  const e2 = store.put('expenses', { description: 'b', amount: 200, payer: 'me', splits: { me: 200 }, date: '2026-01-02', groupId: g });
+  const e3 = store.put('expenses', { description: 'c', amount: 300, payer: 'me', splits: { me: 300 }, date: '2026-01-03', groupId: g });
+  const s1 = store.put('settlements', { from: 'me', to: 'x', amount: 50, date: '2026-01-01', groupId: g });
+  let events = 0;
+  store.subscribe?.(() => { events += 1; });
+  store.removeMany([['expenses', e1], ['expenses', e2], ['settlements', s1], ['groups', g]]);
+  assert.equal(store.getRecord('expenses', e1), null);
+  assert.equal(store.getRecord('expenses', e2), null);
+  assert.equal(store.getRecord('settlements', s1), null);
+  assert.ok(store.getRecord('expenses', e3));
+  assert.ok(store.getRecord('groups', g)); // only expenses and payments are deleted this way
+  if (store.subscribe) assert.equal(events, 1);
+});
