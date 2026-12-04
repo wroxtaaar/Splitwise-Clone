@@ -448,6 +448,22 @@ body { font-size: 14px; line-height: 1.35; }
   font-size: 13px;
   white-space: nowrap;
 }
+/* A logged edit or delete: the same row, with an Undo on the right. */
+.activity-log { align-items: center; }
+.activity-log .activity-title { font-weight: 400; }
+.activity-log.undone { opacity: 0.6; }
+.activity-undo {
+  flex: 0 0 auto;
+  align-self: center;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--accent-text);
+  border-radius: 16px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.activity-undone { flex: 0 0 auto; align-self: center; color: var(--muted); font-size: 12px; }
 @media (min-width: 521px) {
   .activity-content { max-width: 520px; margin: 0 auto; }
 }

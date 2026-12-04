@@ -195,8 +195,55 @@ function activityTimestamp(record) {
   return `${when}, ${clock}`;
 }
 
+const FIELD = { description: 'Description', amount: 'Amount', date: 'Date', payer: 'Paid by', from: 'From', to: 'To', name: 'Name' };
+
+/** "Amount ₹200.00 → ₹250.00" for one changed field of an edited record (plain text, escaped once at the end). */
+function changeText(c) {
+  if (c.f === 'other') return 'Other details';
+  const show = (v) => (c.f === 'amount' ? money(v || 0) : ['payer', 'from', 'to'].includes(c.f) ? who(v) : c.f === 'date' ? prettyDate(v) : `“${v ?? ''}”`);
+  return esc(`${FIELD[c.f] || c.f}: ${show(c.from)} → ${show(c.to)}`);
+}
+
+/** What a logged edit or delete says it was about, from the snapshots kept in the entry. */
+function logSubject(r) {
+  const first = r.items[0];
+  const rec = first.rec;
+  const gName = (id) => (id && (store.getRecord('groups', id)?.name || r.items.find((i) => i.coll === 'groups' && i.rec.id === id)?.rec.name)) || '';
+  const inGroup = (id) => (gName(id) ? ` in <b>“${esc(gName(id))}”</b>` : '');
+  if (r.items.length > 1 && first.coll !== 'groups' && first.coll !== 'people') return `${r.items.length} items`;
+  if (first.coll === 'groups') {
+    const extra = r.items.length - 1;
+    return `the group <b>“${esc(rec.name)}”</b>${extra ? ` and its ${extra} expense${extra === 1 ? '' : 's'} and payments` : ''}`;
+  }
+  if (first.coll === 'people') return `<b>“${esc(rec.name)}”</b> from your friends`;
+  if (first.coll === 'settlements') return `a payment from <b>${esc(who(rec.from))}</b> to <b>${esc(whoLower(rec.to))}</b>${inGroup(rec.groupId)}`;
+  return `<b>“${esc(listTitle(rec))}”</b>${inGroup(rec.groupId)}`;
+}
+
 export function activityView() {
+  const logRow = ({ record: r }) => {
+    const verb = r.kind === 'delete' ? 'deleted' : 'edited';
+    const first = r.items[0];
+    const detail = r.kind === 'edit'
+      ? (r.note || []).map(changeText).join(' · ')
+      : first.coll === 'expenses' || first.coll === 'settlements'
+        ? (r.items.length === 1 ? money(first.rec.amount) : '')
+        : '';
+    const action = r.undone
+      ? `<span class="activity-undone">Undone${r.undoneBy && r.undoneBy !== r.by ? ' by ' + esc(who(r.undoneBy)) : ''}</span>`
+      : `<button class="activity-undo" data-act="undo-activity" data-id="${r.id}">Undo</button>`;
+    return `<div class="activity-row activity-log${r.undone ? ' undone' : ''}">
+      <div class="activity-symbol">${icon(r.kind === 'delete' ? 'trash' : 'edit', 25)}</div>
+      <div class="activity-main">
+        <div class="activity-title">${esc(who(r.by))} ${verb} ${logSubject(r)}.</div>
+        ${detail ? `<div class="activity-balance">${detail}</div>` : ''}
+        <div class="activity-time">${activityTimestamp({ createdAt: r.at })}</div>
+      </div>
+      ${action}
+    </div>`;
+  };
   const activityRow = ({ kind, record: r }) => {
+    if (kind === 'log') return logRow({ record: r });
     if (kind === 'settlement') {
       return `<button class="activity-row activity-payment" data-act="open" data-view="settlement" data-id="${r.id}">
         <div class="activity-symbol">${icon('swap', 27)}</div>
@@ -208,7 +255,7 @@ export function activityView() {
     const eff = m.myEffectOn(r);
     const line = eff == null ? 'You are not involved' : eff > 0 ? `You get back ${money(eff)}` : `You owe ${money(-eff)}`;
     const actor = r.createdBy || r.payer;
-    const action = r.updatedAt - (r.createdAt || r.updatedAt) > 60000 ? 'updated' : 'added';
+    const action = 'added'; // later edits have their own entries, with an Undo
     return `<button class="activity-row" data-act="open" data-view="expense" data-id="${r.id}">
       <span class="activity-art">${catTile(r.description, 42, 26, r.category)}
         <span class="activity-avatar ${actor === ME ? 'activity-me' : ''}" style="${actor === ME ? '' : avatarStyle(actor)}">${actor === ME ? '' : esc(initial(who(actor)))}</span>

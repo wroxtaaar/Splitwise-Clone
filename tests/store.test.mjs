@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const store = await import('../js/store.js');
+// the edit / delete log is uploaded too; these tests are about the data records
+const dirtyData = () => store.dirtyRecords().filter((x) => x.coll !== 'activity');
 
 test('put marks records dirty and clearDirty respects later edits', () => {
   store.init('t1');
@@ -13,7 +15,7 @@ test('put marks records dirty and clearDirty respects later edits', () => {
   const batch = store.dirtyRecords();
   store.put('groups', { id, name: 'Home 2' }); // edited while the upload was in flight
   store.clearDirty(batch);
-  assert.equal(store.dirtyRecords().length, 1, 'the newer edit must still be uploaded');
+  assert.equal(dirtyData().length, 1, 'the newer edit must still be uploaded');
   store.clearDirty(store.dirtyRecords());
   assert.equal(store.dirtyRecords().length, 0);
 });
@@ -35,7 +37,7 @@ test('deleting leaves a tombstone that syncs and hides the record', () => {
   store.clearDirty(store.dirtyRecords());
   store.removeRecord('expenses', id);
   assert.equal(store.getRecord('expenses', id), null);
-  const [d] = store.dirtyRecords();
+  const [d] = dirtyData();
   assert.equal(d.rec.deleted, true);
   assert.equal(store.snapshot().expenses[id], undefined);
 });

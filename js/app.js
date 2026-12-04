@@ -295,22 +295,27 @@ document.addEventListener('click', async (e) => {
         store.removeMany([...sel.selected].map(sel.splitKey));
         sel.clear();
         render();
-        toast(sel.doneText(n));
+        toast(sel.doneText(n) + '. Undo it in Activity');
       }
       break;
     }
     case 'delete-expense':
-      if (await confirmDialog('Delete this expense?')) { store.removeRecord('expenses', d.id); toast('Expense deleted'); }
+      if (await confirmDialog('Delete this expense?')) { store.removeRecord('expenses', d.id); toast('Expense deleted. Undo it in Activity'); }
       break;
     case 'delete-group':
       if (await confirmDialog('Delete this group and all of its expenses and payments?')) {
         store.removeGroup(d.id);
-        toast('Group deleted');
+        toast('Group deleted. Undo it in Activity');
       }
       break;
     case 'delete-settlement':
-      if (await confirmDialog('Delete this payment?')) { store.removeRecord('settlements', d.id); toast('Payment deleted'); }
+      if (await confirmDialog('Delete this payment?')) { store.removeRecord('settlements', d.id); toast('Payment deleted. Undo it in Activity'); }
       break;
+    case 'undo-activity': {
+      const entry = store.getRecord('activity', d.id);
+      if (entry && store.undoActivity(d.id)) toast(entry.kind === 'delete' ? 'Restored' : 'Change undone');
+      break;
+    }
     case 'sync-now':
       toast('Syncing…');
       await sync.syncNow();

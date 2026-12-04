@@ -102,12 +102,17 @@ export const byRecent = (a, b) =>
   (b.record?.date || b.date || '').localeCompare(a.record?.date || a.date || '') ||
   (b.record?.createdAt || b.createdAt || 0) - (a.record?.createdAt || a.createdAt || 0);
 
+/**
+ * Newest first. An expense or payment shows once, when it was added; every later edit or delete is its own
+ * entry ("kind: log") with an Undo, like in Splitwise.
+ */
 export function activityFeed() {
   const items = [
-    ...store.expenses().map((record) => ({ kind: 'expense', record })),
-    ...store.settlements().map((record) => ({ kind: 'settlement', record })),
+    ...store.expenses().map((record) => ({ kind: 'expense', record, at: record.createdAt || record.updatedAt || 0 })),
+    ...store.settlements().map((record) => ({ kind: 'settlement', record, at: record.createdAt || record.updatedAt || 0 })),
+    ...store.activityLog().map((record) => ({ kind: 'log', record, at: record.at || record.createdAt || 0 })),
   ];
-  return items.sort((a, b) => (b.record.updatedAt || 0) - (a.record.updatedAt || 0));
+  return items.sort((a, b) => b.at - a.at);
 }
 
 export const myEffectOn = (e) => myEffect(e, ME);

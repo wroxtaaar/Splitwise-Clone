@@ -2,7 +2,13 @@
 // so they can sync. Records changed on this device are remembered in `dirty` until they reach the server.
 // Persisted to localStorage, one copy per signed-in user.
 
-export const COLLECTIONS = ['people', 'groups', 'expenses', 'settlements'];
+import { ME } from './logic.js';
+
+// `activity` is the edit / delete log: it syncs like the rest, but it is not part of a backup.
+export const COLLECTIONS = ['people', 'groups', 'expenses', 'settlements', 'activity'];
+const DATA = COLLECTIONS.filter((c) => c !== 'activity');
+const EDITABLE = ['expenses', 'settlements', 'groups']; // changes to these are logged so they can be undone
+const KEEP_LOG = 100;
 
 const blank = () => {
   const s = { settings: { currency: '₹', theme: 'system' }, meta: { cursor: '' }, dirty: {} };
@@ -54,6 +60,7 @@ export const people = () => live('people');
 export const groups = () => live('groups');
 export const expenses = () => live('expenses');
 export const settlements = () => live('settlements');
+export const activityLog = () => live('activity');
 export const getRecord = (coll, id) => {
   const r = state[coll][id];
   return r && !r.deleted ? r : null;
@@ -63,10 +70,60 @@ export function put(coll, rec) {
   const id = rec.id || uid();
   const now = Date.now();
   const before = state[coll][id];
-  state[coll][id] = { ...before, ...rec, id, deleted: false, createdAt: before?.createdAt || now, updatedAt: Math.max(now, (before?.updatedAt || 0) + 1) };
+  const next = { ...before, ...rec, id, deleted: false, createdAt: before?.createdAt || now, updatedAt: Math.max(now, (before?.updatedAt || 0) + 1) };
+  if (before && !before.deleted && EDITABLE.includes(coll)) {
+    const changed = changes(coll, before, next);
+    if (changed.length) logEntry('edit', [{ coll, rec: before }], changed);
+  }
+  state[coll][id] = next;
   mark(coll, id);
   emit('local');
   return id;
+}
+
+// ---- edit / delete log (what the Activity tab offers an Undo for) ----
+const META = new Set(['id', 'createdAt', 'updatedAt', 'deleted']);
+const SHOWN = { expenses: ['description', 'amount', 'date', 'payer'], settlements: ['amount', 'date', 'from', 'to'], groups: ['name'] };
+const norm = (v) => (v == null || v === '' ? '' : JSON.stringify(v));
+
+/** What changed between two versions of a record: [{f, from, to}], plus {f:'other'} for anything not worth spelling out. */
+function changes(coll, a, b) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const diff = [...keys].filter((k) => !META.has(k) && norm(a[k]) !== norm(b[k]));
+  const shown = (SHOWN[coll] || []).filter((k) => diff.includes(k)).map((f) => ({ f, from: a[f] ?? null, to: b[f] ?? null }));
+  if (!diff.length) return [];
+  return shown.length === diff.length ? shown : [...shown, { f: 'other' }];
+}
+
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+/** One log entry per user action. `items` are the records as they were before: undo puts them back. */
+function logEntry(kind, items, note = []) {
+  if (!items.length) return;
+  const id = uid();
+  const now = Date.now();
+  state.activity[id] = {
+    id, kind, by: ME, at: now, note, undone: false, deleted: false, createdAt: now, updatedAt: now,
+    items: items.map(({ coll, rec }) => ({ coll, rec: copy(rec) })),
+  };
+  mark('activity', id);
+  live('activity').sort((x, y) => y.at - x.at).slice(KEEP_LOG).forEach((old) => tombstone('activity', old.id, now));
+}
+
+/** Undo one logged edit or delete: the records go back to how they were. Returns false if there is nothing to undo. */
+export function undoActivity(id) {
+  const entry = state.activity[id];
+  if (!entry || entry.deleted || entry.undone) return false;
+  const now = Date.now();
+  for (const { coll, rec } of entry.items) {
+    if (!DATA.includes(coll) || !rec?.id) continue;
+    state[coll][rec.id] = { ...rec, deleted: false, updatedAt: Math.max(now, (state[coll][rec.id]?.updatedAt || 0) + 1) };
+    mark(coll, rec.id);
+  }
+  state.activity[id] = { ...entry, undone: true, undoneBy: ME, undoneAt: now, updatedAt: Math.max(now, (entry.updatedAt || 0) + 1) };
+  mark('activity', id);
+  emit('local');
+  return true;
 }
 
 /** Add many records at once (an import): one change event instead of one per record. */
@@ -89,6 +146,8 @@ function tombstone(coll, id, now) {
 }
 
 export function removeRecord(coll, id) {
+  const before = state[coll][id];
+  if (before && !before.deleted && DATA.includes(coll)) logEntry('delete', [{ coll, rec: before }]);
   tombstone(coll, id, Date.now());
   emit('local');
 }
@@ -96,15 +155,26 @@ export function removeRecord(coll, id) {
 /** Delete several expenses/payments at once (one change event). `pairs` are [collection, id]. */
 export function removeMany(pairs) {
   const now = Date.now();
+  const gone = [];
   for (const [coll, id] of pairs) {
-    if (coll === 'expenses' || coll === 'settlements') tombstone(coll, id, now); // nothing else is deleted this way
+    if (coll !== 'expenses' && coll !== 'settlements') continue; // nothing else is deleted this way
+    const before = state[coll][id];
+    if (before && !before.deleted) gone.push({ coll, rec: before });
+    tombstone(coll, id, now);
   }
+  logEntry('delete', gone); // one entry, one Undo, for the whole selection
   emit('local');
 }
 
 /** Deleting a group deletes its expenses and payments too, like Splitwise. */
 export function removeGroup(id) {
   const now = Date.now();
+  const gone = [
+    ...(state.groups[id] && !state.groups[id].deleted ? [{ coll: 'groups', rec: state.groups[id] }] : []),
+    ...expenses().filter((e) => e.groupId === id).map((rec) => ({ coll: 'expenses', rec })),
+    ...settlements().filter((s) => s.groupId === id).map((rec) => ({ coll: 'settlements', rec })),
+  ];
+  logEntry('delete', gone);
   expenses().filter((e) => e.groupId === id).forEach((e) => tombstone('expenses', e.id, now));
   settlements().filter((s) => s.groupId === id).forEach((s) => tombstone('settlements', s.id, now));
   tombstone('groups', id, now);
@@ -122,6 +192,10 @@ export function personInUse(id) {
 export function removePerson(id) {
   if (state.people[id]?.isUser) return; // the two signed-in accounts can't be removed
   const now = Date.now();
+  const before = state.people[id];
+  if (before && !before.deleted) {
+    logEntry('delete', [{ coll: 'people', rec: before }, ...groups().filter((g) => g.members.includes(id)).map((rec) => ({ coll: 'groups', rec }))]);
+  }
   groups().filter((g) => g.members.includes(id)).forEach((g) => {
     state.groups[g.id] = { ...g, members: g.members.filter((m) => m !== id), updatedAt: Math.max(now, (g.updatedAt || 0) + 1) };
     mark('groups', g.id);
@@ -177,7 +251,7 @@ export function setCursor(v) { state.meta.cursor = v; persist(); }
 /** Live records for backups (tombstones are not exported). */
 export function snapshot() {
   const out = {};
-  COLLECTIONS.forEach((c) => {
+  DATA.forEach((c) => {
     out[c] = Object.fromEntries(Object.entries(state[c]).filter(([, r]) => !r.deleted));
   });
   return out;
@@ -224,7 +298,7 @@ export function importBackup(data, myId) {
   if (!data || typeof data !== 'object' || !data.people || !data.expenses) throw new Error('Not a valid backup');
   const now = Date.now();
   const mine = state.people[myId];
-  for (const c of COLLECTIONS) {
+  for (const c of DATA) {
     const incoming = data[c] || {};
     for (const id of Object.keys(state[c])) {
       if (c === 'people' && state.people[id]?.isUser) continue; // never delete the two accounts

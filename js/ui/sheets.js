@@ -332,7 +332,7 @@ function groupSheet({ id }) {
     if (await confirmDialog('Delete this group and all of its expenses and payments?')) {
       layer.remove();
       store.removeGroup(editing.id);
-      toast('Group deleted');
+      toast('Group deleted. Undo it in Activity');
     }
   });
   if (!editing) form.elements.name.focus();
