@@ -31,12 +31,21 @@ export function myBalances(expensesIn, settlementsIn) {
   return out;
 }
 
+/**
+ * The group for personal spending. Whatever is in it stays visible inside the group itself, but it is left out of
+ * the overall total, the per-friend balances and where an unpinned payment is spread.
+ */
+export const isPersonalGroup = (g) => !!g && String(g.name || '').trim().toLowerCase() === 'personal';
+export const personalGroupIds = () => new Set(store.groups().filter(isPersonalGroup).map((g) => g.id));
+
 export function overall() {
-  const balances = myBalances(store.expenses(), store.settlements());
+  const personal = personalGroupIds();
+  const counted = (r) => !(r.groupId && personal.has(r.groupId));
+  const balances = myBalances(store.expenses().filter(counted), store.settlements().filter(counted));
   let owed = 0;
   let owe = 0;
   for (const v of Object.values(balances)) { if (v > 0) owed += v; else owe += -v; }
-  return { owed, owe, net: owed - owe, balances };
+  return { owed, owe, net: owed - owe, balances, personalLeftOut: personal.size > 0 };
 }
 
 /** Who owes whom directly, for every pair (used for non-group expenses, where simplifying would invent debts). */
@@ -109,7 +118,7 @@ export const myEffectOn = (e) => myEffect(e, ME);
  * recorded as a non-group payment.
  */
 export function planSettlement(from, to, amount) {
-  const scopes = [...allGroups().map((g) => g.id), NO_GROUP];
+  const scopes = [...allGroups().filter((g) => !isPersonalGroup(g)).map((g) => g.id), NO_GROUP]; // never into Personal
   const owed = scopes
     .map((id) => {
       const { expenses, settlements } = scope(id);

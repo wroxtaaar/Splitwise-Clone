@@ -13,6 +13,8 @@ layout, no limits on how many expenses you add. Works offline and syncs automati
 - Two phones adding expenses at the same time never overwrite each other (each record syncs on its own, newest edit wins)
 - Edit and delete expenses and payments, notes, search, activity feed, dark/light theme, JSON backup and restore
 - Amounts are stored as whole paise, so there are no rounding errors
+- A group named **Personal** is for your own spending: it keeps its own balance inside the group, but it is left out of the
+  overall total, the per-friend balances and where an unpinned payment is spread
 - Android APK built by GitHub Actions (Capacitor)
 
 ## Import your Splitwise history

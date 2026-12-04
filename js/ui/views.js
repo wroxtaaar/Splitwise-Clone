@@ -28,9 +28,10 @@ const empty = (title, text) => `<div class="empty"><b>${esc(title)}</b>${esc(tex
 
 function overallLine() {
   const o = m.overall();
-  if (o.net > 0) return `Overall, you are owed <b class="pos">${money(o.net)}</b>`;
-  if (o.net < 0) return `Overall, you owe <b class="neg">${money(-o.net)}</b>`;
-  return 'You are all settled up';
+  const note = o.personalLeftOut ? ' <span class="muted">(Personal group left out)</span>' : '';
+  if (o.net > 0) return `Overall, you are owed <b class="pos">${money(o.net)}</b>${note}`;
+  if (o.net < 0) return `Overall, you owe <b class="neg">${money(-o.net)}</b>${note}`;
+  return `You are all settled up${note}`;
 }
 
 function balanceEnd(amount) {
@@ -156,7 +157,7 @@ function friendBreakdown(friendId) {
       : `You owe ${esc(who(friendId))} <span class="neg">${money(-line.amount)}</span>`;
     out.push(`<div class="tl">${text} for “${esc(name)}”</div>`);
   };
-  m.allGroups().forEach((g) => add(g.name, m.groupSummary(g.id)));
+  m.allGroups().filter((g) => !m.isPersonalGroup(g)).forEach((g) => add(g.name, m.groupSummary(g.id)));
   add('non-group expenses', m.groupSummary(m.NO_GROUP));
   return out.join('');
 }
