@@ -45,7 +45,11 @@ export function render() {
   const selbar = sel.selected.size
     ? `<div class="selbar" role="toolbar" aria-label="Selected items"><span class="count">${sel.countText(sel.selected.size)}</span><button class="btn danger" data-act="sel-delete">Delete</button><button class="btn" data-act="sel-cancel">Cancel</button></div>`
     : '';
-  root.innerHTML = s.bar + s.body + fab + selbar + tabs;
+  // A newer build is waiting: a yellow "Update" pill at the top of every page, only while there is one.
+  const updatePill = ui.update
+    ? `<button class="update-pill" data-act="install-update" aria-label="Install the new version"${updating ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8zM11,16h2v-4h3l-4,-4 -4,4h3z"/></svg>${updating ? 'Updating…' : 'Update'}</button>`
+    : '';
+  root.innerHTML = s.bar + s.body + fab + selbar + updatePill + tabs;
   window.scrollTo(0, y);
   lastKey = key;
   watchMore();
@@ -191,21 +195,56 @@ async function enter(session) {
   if (ui.mode !== 'app') showApp();
   startPush();
   runUpdate(false);
+  startUpdatePolling();
 }
 
 let updating = false;
+let lastUpdateCheck = 0;
+
+/**
+ * Looks for a newer build. It never installs by itself: a newer build only makes the Update pill appear
+ * (tapping it installs, see installUpdate). `manual` also says what it found, from Account -> App updates.
+ */
 async function runUpdate(manual) {
   if (!updater.supported() || updating) return;
+  lastUpdateCheck = Date.now();
   const say = (t) => { const el = document.getElementById('updateStatus'); if (el) el.textContent = t; if (manual) toast(t); };
   try {
     const info = await updater.check();
-    if (!info.newer) { say(`Up to date (build ${info.installed}).`); return; }
-    updating = true;
-    say(`Updating to build ${info.latest}… the app will restart.`);
-    await updater.install(info);
+    const was = Boolean(ui.update);
+    ui.update = info.newer ? info : null;
+    if (Boolean(ui.update) !== was && ui.mode === 'app') render();
+    say(info.newer ? 'A new version is ready: tap Update at the top.' : `Up to date (build ${info.installed}).`);
   } catch (e) {
-    if (manual || String(e?.message || e).includes('needs_permission')) say(updater.explain(e));
-  } finally { updating = false; }
+    if (manual) say(updater.explain(e));
+  }
+}
+
+/** The Update pill was tapped: download, check and install the build found by runUpdate. */
+async function installUpdate() {
+  if (!ui.update || updating) return;
+  updating = true;
+  render();
+  toast(`Updating to build ${ui.update.latest}… the app will restart.`);
+  try {
+    await updater.install(ui.update);
+    setTimeout(() => { updating = false; render(); }, 30000); // normally the app is replaced before this; allow a retry if not
+  } catch (e) {
+    updating = false;
+    render();
+    toast(updater.explain(e));
+  }
+}
+
+// Check when the app is opened, every couple of minutes while it is open, and when it comes back to the front.
+let updatePolling = false;
+function startUpdatePolling() {
+  if (updatePolling || !updater.supported()) return;
+  updatePolling = true;
+  setInterval(() => { if (document.visibilityState === 'visible') runUpdate(false); }, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastUpdateCheck > 60 * 1000) runUpdate(false);
+  });
 }
 
 function startPush() {
@@ -323,6 +362,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'enable-push': startPush(); break;
     case 'check-update': runUpdate(true); break;
+    case 'install-update': installUpdate(); break;
     case 'sign-out':
       if (ui.mode !== 'app' || await confirmDialog('Sign out of this phone? Your data stays safe on the server.', 'Sign out')) { await notif.stop(); leaveToLogin(); }
       break;

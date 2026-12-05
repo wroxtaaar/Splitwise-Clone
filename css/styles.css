@@ -583,3 +583,11 @@ body { font-family: Lato, system-ui, -apple-system, 'Segoe UI', Roboto, sans-ser
 .selbar { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); width: min(calc(100% - 24px), 496px); bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
 .selbar .count { flex: 1; font-weight: 600; }
 .selbar .btn { padding: 9px 18px; font-size: 14px; }
+
+
+/* ---- "Update" pill: only while a newer build is waiting ---- */
+:root { --update: #ffc93c; }
+:root[data-theme='light'] { --update: #b7791f; }
+@media (prefers-color-scheme: light) { :root:not([data-theme='dark']) { --update: #b7791f; } }
+.update-pill { position: fixed; z-index: 8; top: calc(10px + env(safe-area-inset-top)); left: 64px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1.5px solid var(--update); border-radius: 999px; background: color-mix(in srgb, var(--update) 16%, var(--bg)); color: var(--update); font-weight: 700; font-size: 14px; box-shadow: var(--shadow); }
+.update-pill:disabled { opacity: 0.6; }
