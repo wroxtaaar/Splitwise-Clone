@@ -68,7 +68,7 @@ function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
 function settlementRow(s, effect) {
   return `<button class="row${isSelected('settlements', s.id) ? ' selected' : ''}" data-act="open" data-view="settlement" data-id="${s.id}" data-sel="${keyOf('settlements', s.id)}">
     <div class="datebox muted">${icon('swap', 22)}</div>
-    <div class="main"><div class="title">${who(s.from)} paid ${whoLower(s.to)}</div><div class="sub">${prettyDate(s.date)}</div></div>
+    <div class="main"><div class="title">${who(s.from)} paid ${whoLower(s.to)}</div><div class="sub">${prettyDate(s.date)}${s.note ? ' · ' + esc(s.note) : ''}</div></div>
     <div class="end"><b class="${effect > 0 ? 'pos' : effect < 0 ? 'neg' : ''}">${money(s.amount)}</b></div></button>`;
 }
 
@@ -365,7 +365,8 @@ export function settlementView(id) {
   if (!s) return null;
   const g = s.groupId && store.getRecord('groups', s.groupId);
   const body = `<div class="content"><div class="summary"><div class="big">${esc(who(s.from))} paid ${esc(whoLower(s.to))}</div>
-    <div style="font-size:24px;font-weight:600;margin-top:6px">${money(s.amount)}</div><div class="sub muted">${prettyDate(s.date)}${g ? ' · ' + esc(g.name) : ''}</div></div>
+    <div style="font-size:24px;font-weight:600;margin-top:6px">${money(s.amount)}</div><div class="sub muted">${prettyDate(s.date)}${g ? ' · ' + esc(g.name) : ''}</div>
+    ${s.note ? `<div class="sub" style="margin-top:8px">${esc(s.note)}</div>` : ''}</div>
     <div class="btn-row"><button class="btn danger" data-act="delete-settlement" data-id="${id}">Delete payment</button></div></div>`;
   return { bar: bar(backBtn(), 'Payment'), body, fab: false };
 }
