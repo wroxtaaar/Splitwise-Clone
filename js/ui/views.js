@@ -62,7 +62,7 @@ function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
     <div class="datebox">${monthShort(e.date)}<b>${dayOf(e.date)}</b></div>${catTile(e.description, 44, 26, e.category)}
     <div class="main"><div class="title">${esc(listTitle(e))}</div>
     <div class="sub">${who(e.payer)} paid ${money(e.amount)}${showGroup && g ? ' · ' + esc(g.name) : ''}</div></div>
-    <div class="end">${effectEnd(eff)}</div></button>`;
+    <div class="end">${eff === 0 && e.payer === ME && (e.splits || {})[ME] === e.amount ? `<span class="muted">you spent</span><b>${money(e.amount)}</b>` : effectEnd(eff)}</div></button>`;
 }
 
 /** Money you received is green, money you paid out is red; a payment between two other people stays plain. */
@@ -130,6 +130,7 @@ export function groupsView(ui) {
 
   const row = (id, name, s, art) => {
     const head = !s.expenses.length && !s.settlements.length ? `<div class="group-line strong">no expenses</div>`
+      : s.solo ? `<div class="group-line strong">you spent ${money(s.spent)}</div>`
       : s.net > 0 ? `<div class="group-line strong pos">you are owed ${money(s.net)}</div>`
       : s.net < 0 ? `<div class="group-line strong neg">you owe ${money(-s.net)}</div>`
       : `<div class="group-line strong">${s.lines.length ? 'balanced out' : 'settled up'}</div>`;
@@ -311,7 +312,7 @@ export function groupView(id) {
     ...s.expenses.map((record) => ({ kind: 'expense', record })),
     ...s.settlements.map((record) => ({ kind: 'settlement', record, effect: record.to === ME ? -record.amount : record.from === ME ? record.amount : 0 })),
   ].sort(m.byRecent);
-  const sum = s.debts.length ? s.debts.map((d) => `<div>${debtLine(d)}</div>`).join('') : `<div class="muted">${items.length ? 'You are all settled up' : 'No expenses yet'}</div>`;
+  const sum = s.solo ? `<div>${items.length ? `You spent <b>${money(s.spent)}</b>` : 'No expenses yet'}</div>` : s.debts.length ? s.debts.map((d) => `<div>${debtLine(d)}</div>`).join('') : `<div class="muted">${items.length ? 'You are all settled up' : 'No expenses yet'}</div>`;
   const n = real ? real.members.length : 0;
   const banner = `<header class="banner" style="${real ? artStyle(id) : 'background:linear-gradient(135deg,#1ec2a0 50%,#8a58d0 50%)'}">
     <div class="banner-top"><button class="circ" data-act="back" aria-label="Back">${icon('back', 22)}</button>${real ? `<button class="circ" data-act="sheet" data-sheet="group" data-id="${id}" aria-label="Group settings">${icon('gear', 20)}</button>` : ''}</div>

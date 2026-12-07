@@ -77,7 +77,11 @@ export function groupSummary(groupId) {
     .map((d) => (d.from === ME ? { id: d.to, amount: -d.amount } : { id: d.from, amount: d.amount }))
     .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
   const net = lines.reduce((s, l) => s + l.amount, 0);
-  return { net, lines, debts, expenses, settlements };
+  // A group with only me in it (like Personal) is a record of my own spending: show what I spent, not a balance.
+  const real = groupId === NO_GROUP ? null : store.getRecord('groups', groupId);
+  const solo = !!real && (real.members || []).length <= 1;
+  const spent = solo ? expenses.reduce((sum, e) => sum + (e.amount || 0), 0) : 0;
+  return { net, lines, debts, expenses, settlements, solo, spent };
 }
 
 /** Everything that happened between me and one friend, newest first. */

@@ -56,3 +56,17 @@ test('a payment that is not pinned to a group is never spread into Personal', as
   assert.equal(plan.find((p) => p.groupId === 'home').amount, 1000);
   assert.equal(plan.reduce((t, p) => t + p.amount, 0), 6000);
 });
+
+test('a group with only me in it shows what I spent, with no balance', async () => {
+  const { store, m } = await setup();
+  store.put('groups', { id: 'solo', name: 'Personal', members: ['a'] });
+  store.putMany('expenses', [
+    { id: 's1', description: 'petrol', amount: 30000, payer: 'a', groupId: 'solo', date: '2026-12-07', splits: { a: 30000 }, createdBy: 'a' },
+    { id: 's2', description: 'sim', amount: 35000, payer: 'a', groupId: 'solo', date: '2026-12-06', splits: { a: 35000 }, createdBy: 'a' },
+  ]);
+  const s = m.groupSummary('solo');
+  assert.equal(s.solo, true);
+  assert.equal(s.spent, 65000);
+  assert.equal(s.net, 0);
+  assert.equal(m.groupSummary('home').solo, false);
+});

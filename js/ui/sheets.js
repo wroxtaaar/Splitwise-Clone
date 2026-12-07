@@ -150,8 +150,10 @@ function expenseSheet({ id, groupId, friendId }) {
     const payer = el('payer').value;
     const gid = el('groupId').value || null;
     const others = othersOf(gid, payer);
-    if (!others.length) { toast('Pick at least one other person'); return false; }
-    const r = computeSplits({ type: 'equal', amount, participants: others, values: {} });
+    // A group with only me in it (Personal) is a spend for myself: I paid and I owe my own share.
+    const solo = !others.length && !!gid && (gMembers(gid) || []).includes(payer);
+    if (!others.length && !solo) { toast('Pick at least one other person'); return false; }
+    const r = computeSplits({ type: 'equal', amount, participants: solo ? [payer] : others, values: {} });
     if (r.error) { toast(r.error); return false; }
     store.put('expenses', { id: editing?.id, createdBy: editing?.createdBy || ME, description, amount, payer, groupId: gid, date: el('date').value || today(), notes: el('notes').value.trim(), splitType: 'equal', splitValues: {}, splits: r.splits });
     toast(editing ? 'Expense updated' : 'Expense added');
@@ -162,6 +164,7 @@ function expenseSheet({ id, groupId, friendId }) {
   const payPhrase = (payer, gid) => {
     const names = othersOf(gid, payer).map((x) => (x === ME ? 'you' : nm(x)));
     const verb = names.length === 1 && names[0] !== 'you' ? 'owes' : 'owe';
+    if (!names.length && gid) return `Paid by ${payer === ME ? 'you' : nm(payer)} for yourself.`;
     return `Paid by ${payer === ME ? 'you' : nm(payer)} and ${names.join(', ') || 'nobody'} ${verb}.`;
   };
   const curGroup = () => store.getRecord('groups', form.elements.groupId.value);
