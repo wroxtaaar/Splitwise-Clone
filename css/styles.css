@@ -591,3 +591,6 @@ body { font-family: Lato, system-ui, -apple-system, 'Segoe UI', Roboto, sans-ser
 @media (prefers-color-scheme: light) { :root:not([data-theme='dark']) { --update: #b7791f; } }
 .update-pill { position: fixed; z-index: 8; top: calc(10px + env(safe-area-inset-top)); left: 64px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1.5px solid var(--update); border-radius: 999px; background: color-mix(in srgb, var(--update) 16%, var(--bg)); color: var(--update); font-weight: 700; font-size: 14px; box-shadow: var(--shadow); }
 .update-pill:disabled { opacity: 0.6; }
+
+.activity-amount.pos { color: var(--pos); }
+.activity-amount.neg { color: var(--neg); }
