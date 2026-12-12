@@ -16,6 +16,7 @@ const PATHS = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
+  cash: '<rect x="2.5" y="6" width="16" height="10" rx="1.5"/><circle cx="10.5" cy="11" r="2.3"/><path d="M5.5 18.5h14a2 2 0 0 0 2-2V9"/>',
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   list: '<rect x="3" y="3" width="18" height="18"/><path d="M7 8h2M12 8h5M7 12h2M12 12h5M7 16h2M12 16h5"/>',
   home: '<path d="M3 11l9-8 9 8M5.5 9.5V21h5v-6h3v6h5V9.5"/>',

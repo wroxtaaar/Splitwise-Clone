@@ -69,10 +69,11 @@ function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
 export const flowClass = (s) => (s.to === ME ? 'pos' : s.from === ME ? 'neg' : '');
 
 function settlementRow(s, effect) {
-  return `<button class="row${isSelected('settlements', s.id) ? ' selected' : ''}" data-act="open" data-view="settlement" data-id="${s.id}" data-sel="${keyOf('settlements', s.id)}">
-    <div class="datebox muted">${icon('swap', 22)}</div>
-    <div class="main"><div class="title">${who(s.from)} paid ${whoLower(s.to)}</div><div class="sub">${prettyDate(s.date)}${s.note ? ' · ' + esc(s.note) : ''}</div></div>
-    <div class="end"><b class="${flowClass(s)}">${money(s.amount)}</b></div></button>`;
+  // Same look as Splitwise: date, a green money icon and one plain line ("A paid B ₹100.00"), nothing on the right.
+  return `<button class="row payment-row${isSelected('settlements', s.id) ? ' selected' : ''}" data-act="open" data-view="settlement" data-id="${s.id}" data-sel="${keyOf('settlements', s.id)}">
+    <div class="datebox">${monthShort(s.date)}<b>${dayOf(s.date)}</b></div>
+    <div class="payment-icon">${icon('cash', 38)}</div>
+    <div class="main"><div class="title">${who(s.from)} paid ${whoLower(s.to)} ${money(s.amount)}</div></div></button>`;
 }
 
 /** Expenses and payments, newest first, under month headings. */

@@ -594,3 +594,8 @@ body { font-family: Lato, system-ui, -apple-system, 'Segoe UI', Roboto, sans-ser
 
 .activity-amount.pos { color: var(--pos); }
 .activity-amount.neg { color: var(--neg); }
+
+/* A payment row: green money icon with the date beside it, one plain line, no amount column (like Splitwise). */
+.row.payment-row { min-height: 54px; }
+.row.payment-row .payment-icon { width: 42px; flex: 0 0 42px; display: grid; place-items: center; color: var(--accent); }
+.row.payment-row .title { font-size: 14px; }
