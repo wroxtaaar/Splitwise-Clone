@@ -23,14 +23,20 @@ function screen() {
 }
 
 let lastKey = '';
+let lastDepth = 0;
+let lastTab = '';
+const memory = new Map(); // page -> where it was scrolled to and how many rows were loaded, for coming back to it
 let queued = false;
 export function render() {
   if (ui.mode !== 'app') return;
   const key = ui.tab + '/' + ui.nav.map((n) => n.view + n.id).join('/');
   if (key !== lastKey) sel.clear(); // leaving a page drops what was ticked on it
   sel.prune((coll, id) => Boolean(store.getRecord(coll, id)));
-  const y = key === lastKey ? window.scrollY : 0;
-  views.startPaging(key === lastKey ? views.pagedCount() : 0); // a re-render keeps the rows already loaded
+  if (key !== lastKey && lastKey) memory.set(lastKey, { y: window.scrollY, rows: views.pagedCount() }); // leaving: remember the spot
+  const back = key !== lastKey && ui.nav.length < lastDepth && ui.tab === lastTab && memory.has(key); // Back to a page we left
+  const kept = back ? memory.get(key) : null;
+  const y = key === lastKey ? window.scrollY : kept ? kept.y : 0;
+  views.startPaging(key === lastKey ? views.pagedCount() : kept ? kept.rows : 0); // a re-render keeps the rows already loaded
   let s = screen();
   let missing = false;
   if (!s) {
@@ -52,6 +58,8 @@ export function render() {
   root.innerHTML = s.bar + s.body + fab + selbar + updatePill + tabs;
   window.scrollTo(0, y);
   lastKey = key;
+  lastDepth = ui.nav.length;
+  lastTab = ui.tab;
   watchMore();
   if (ui.nav.at(-1)?.view === 'search') bindSearch();
   if (missing) history.back(); // the item was deleted (here or on another device): leave its page
