@@ -54,6 +54,13 @@ export function listTitle(e) {
   return e.description;
 }
 
+/** " · 4:19 PM" (the time the entry was added), so the list shows it without opening each entry. */
+function addedClock(e) {
+  const d = new Date(e.createdAt || '');
+  if (!e.createdAt || Number.isNaN(d.getTime())) return '';
+  return ' · ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+}
+
 function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
   const g = e.groupId && store.getRecord('groups', e.groupId);
   const eff = effect === undefined ? m.myEffectOn(e) : effect;
@@ -61,7 +68,7 @@ function expenseRow(e, { effect, showGroup = true, selectable = true } = {}) {
   return `<button class="row${selectable && isSelected('expenses', e.id) ? ' selected' : ''}" data-act="open" data-view="expense" data-id="${e.id}"${pick}>
     <div class="datebox">${monthShort(e.date)}<b>${dayOf(e.date)}</b></div>${catTile(e.description, 44, 26, e.category)}
     <div class="main"><div class="title">${esc(listTitle(e))}</div>
-    <div class="sub">${who(e.payer)} paid ${money(e.amount)}${showGroup && g ? ' · ' + esc(g.name) : ''}</div></div>
+    <div class="sub">${who(e.payer)} paid ${money(e.amount)}${showGroup && g ? ' · ' + esc(g.name) : ''}${addedClock(e)}</div></div>
     <div class="end">${eff === 0 && e.payer === ME && (e.splits || {})[ME] === e.amount ? `<span class="muted">you spent</span><b>${money(e.amount)}</b>` : effectEnd(eff)}</div></button>`;
 }
 
