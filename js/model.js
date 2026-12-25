@@ -12,10 +12,15 @@ export function personName(id, { you = 'You' } = {}) {
 export const friends = () => store.people().filter((p) => p.id !== ME).sort((a, b) => a.name.localeCompare(b.name));
 export const allGroups = () => store.groups().filter((g) => (g.members || []).includes(ME)).sort((a, b) => a.name.localeCompare(b.name));
 
+// Non-group expenses are private to the account that added them. Records predating
+// createdBy remain visible for backwards compatibility because their author is unknown.
+export const canSeeExpense = (e) => !!e.groupId || !e.createdBy || e.createdBy === ME;
+export const visibleExpenses = () => store.expenses().filter(canSeeExpense);
+
 export function scope(groupId) {
   const match = (g) => (groupId === NO_GROUP ? !g : g === groupId);
   return {
-    expenses: store.expenses().filter((e) => match(e.groupId)),
+    expenses: visibleExpenses().filter((e) => match(e.groupId)),
     settlements: store.settlements().filter((s) => match(s.groupId)),
   };
 }
@@ -41,7 +46,7 @@ export const personalGroupIds = () => new Set(store.groups().filter(isPersonalGr
 export function overall() {
   const personal = personalGroupIds();
   const counted = (r) => !(r.groupId && personal.has(r.groupId));
-  const balances = myBalances(store.expenses().filter(counted), store.settlements().filter(counted));
+  const balances = myBalances(visibleExpenses().filter(counted), store.settlements().filter(counted));
   let owed = 0;
   let owe = 0;
   for (const v of Object.values(balances)) { if (v > 0) owed += v; else owe += -v; }
@@ -87,7 +92,7 @@ export function groupSummary(groupId) {
 /** Everything that happened between me and one friend, newest first. */
 export function friendLedger(friendId) {
   const items = [];
-  for (const e of store.expenses()) {
+  for (const e of visibleExpenses()) {
     const effect =
       e.payer === ME ? (e.splits || {})[friendId] || 0
       : e.payer === friendId ? -((e.splits || {})[ME] || 0)
@@ -112,7 +117,7 @@ export const byRecent = (a, b) =>
  */
 export function activityFeed() {
   const items = [
-    ...store.expenses().map((record) => ({ kind: 'expense', record, at: record.createdAt || record.updatedAt || 0 })),
+    ...visibleExpenses().map((record) => ({ kind: 'expense', record, at: record.createdAt || record.updatedAt || 0 })),
     ...store.settlements().map((record) => ({ kind: 'settlement', record, at: record.createdAt || record.updatedAt || 0 })),
     ...store.activityLog().map((record) => ({ kind: 'log', record, at: record.at || record.createdAt || 0 })),
   ];
