@@ -188,7 +188,7 @@ function friendBreakdown(friendId) {
 
 export function friendsView(ui = {}) {
   const o = m.overall();
-  const all = m.friends();
+  const all = m.myFriends();
   const open = all.filter((f) => (o.balances[f.id] || 0) !== 0);
   const settled = all.filter((f) => (o.balances[f.id] || 0) === 0);
   const shown = ui.showSettledFriends ? all : open;
@@ -416,7 +416,7 @@ export function searchResults(query) {
   const q = query.trim().toLowerCase();
   if (!q) return '';
   const g = m.allGroups().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="group" data-id="${x.id}"><div class="art small" style="${artStyle(x.id)}">${icon('users', 22)}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
-  const f = m.friends().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="friend" data-id="${x.id}"><div class="avatar" style="${avatarStyle(x.id)}">${esc(initial(x.name))}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
+  const f = m.myFriends().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="friend" data-id="${x.id}"><div class="avatar" style="${avatarStyle(x.id)}">${esc(initial(x.name))}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
   const e = m.visibleExpenses().filter((x) => x.description.toLowerCase().includes(q) || (x.notes || '').toLowerCase().includes(q)).sort(m.byRecent).slice(0, 30).map((x) => expenseRow(x, { selectable: false }));
   const section = (t, a) => (a.length ? `<div class="section-title">${t}</div>${a.join('')}` : '');
   return section('Groups', g) + section('Friends', f) + section('Expenses', e) || empty('No matches', 'Try a different word.');

@@ -21,6 +21,15 @@ export const canSeeSettlement = (s) => !s.groupId || inMyGroup(s.groupId);
 export const visibleExpenses = () => store.expenses().filter(canSeeExpense);
 export const visibleSettlements = () => store.settlements().filter(canSeeSettlement);
 
+/** People I actually share something with: members of my groups, or anyone in an entry or payment I can see. */
+export function myFriends() {
+  const ids = new Set();
+  allGroups().forEach((g) => (g.members || []).forEach((id) => ids.add(id)));
+  visibleExpenses().forEach((e) => { ids.add(e.payer); Object.keys(e.splits || {}).forEach((i) => ids.add(i)); });
+  visibleSettlements().forEach((x) => { ids.add(x.from); ids.add(x.to); });
+  return friends().filter((p) => ids.has(p.id));
+}
+
 export function scope(groupId) {
   const match = (g) => (groupId === NO_GROUP ? !g : g === groupId);
   return {
@@ -45,7 +54,7 @@ export function myBalances(expensesIn, settlementsIn) {
  * the overall total, the per-friend balances and where an unpinned payment is spread.
  */
 export const isPersonalGroup = (g) => !!g && String(g.name || '').trim().toLowerCase() === 'personal';
-export const personalGroupIds = () => new Set(store.groups().filter(isPersonalGroup).map((g) => g.id));
+export const personalGroupIds = () => new Set(allGroups().filter(isPersonalGroup).map((g) => g.id));
 
 export function overall() {
   const personal = personalGroupIds();
