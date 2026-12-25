@@ -126,7 +126,7 @@ function expenseSheet({ id, groupId, friendId }) {
   const { form } = presentScreen(editing ? 'Edit expense' : 'Add expense', `
     <div class="xs-with"><span>With <b>you</b> and:</span><button type="button" class="xs-chip" data-x="chip"><span class="xs-av" id="x_av"></span><span class="xs-chiptext" id="x_with"></span></button></div>
     <div class="xs-fields">
-      <div class="xs-row"><div class="xs-box">${icon('receipt', 30, 1.8)}</div><input class="xs-in" id="f_desc" name="description" maxlength="80" value="${esc(editing?.description || '')}" placeholder="Enter a description" autocomplete="off" enterkeyhint="next"></div>
+      <div class="xs-row"><div class="xs-box">${icon('receipt', 30, 1.8)}</div><textarea class="xs-in xs-multi" id="f_desc" name="description" rows="1" maxlength="200" placeholder="Enter a description" autocomplete="off" enterkeyhint="enter">${esc(editing?.description || '')}</textarea></div>
       <div class="xs-row"><div class="xs-box xs-cur">${esc(symbol)}</div><input class="xs-in xs-amt" id="f_amount" name="amount" inputmode="decimal" value="${editing ? num(editing.amount) : ''}" placeholder="0.00" autocomplete="off"></div>
     </div>
     <button type="button" class="xs-split" data-x="split" id="x_split"></button>
@@ -238,9 +238,6 @@ function expenseSheet({ id, groupId, friendId }) {
 
   form.addEventListener('input', refresh);
   form.addEventListener('change', (e) => { if (e.target.name === 'date') updateDate(); refresh(); });
-  form.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.name === 'description') { e.preventDefault(); form.elements.amount.focus(); }
-  });
   form.addEventListener('click', (e) => {
     const t = e.target.closest('[data-x]');
     if (!t) return;
@@ -261,6 +258,9 @@ function expenseSheet({ id, groupId, friendId }) {
   form.elements.date.addEventListener('click', () => { try { form.elements.date.showPicker(); } catch { /* the phone opens its own picker */ } });
   updateDate();
   applyGroup();
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = `${Math.max(46, t.scrollHeight)}px`; };
+  form.elements.description.addEventListener('input', (e) => grow(e.target));
+  grow(form.elements.description);
   if (!editing) form.elements.description.focus();
 }
 

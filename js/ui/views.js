@@ -51,7 +51,7 @@ function effectEnd(effect) {
 export function listTitle(e) {
   const lines = String(e.notes || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (e.imported && lines.length > 1) return `${lines[0]}…`;
-  return e.description;
+  return String(e.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(', ');
 }
 
 /** "4:19 PM" (the time the entry was added), so the list shows it without opening each entry. */
@@ -376,7 +376,7 @@ export function expenseView(id) {
   const body = `<div class="xhead" style="background:${c.bg}"><div class="xbar"><button class="iconbtn" data-act="back" aria-label="Back">${icon('back')}</button><span class="spacer"></span>
       <button class="iconbtn" data-act="delete-expense" data-id="${id}" aria-label="Delete">${icon('trash')}</button><button class="iconbtn" data-act="sheet" data-sheet="expense" data-id="${id}" aria-label="Edit">${icon('edit')}</button></div>
       <div class="xicon">${icon(c.icon, 54)}</div></div>
-    <div class="xt"><div class="xtitle">${esc(e.description)}</div><div class="xamt">${money(e.amount)}</div>
+    <div class="xt"><div class="xtitle" style="white-space:pre-line">${esc(e.description)}</div><div class="xamt">${money(e.amount)}</div>
       <div class="xmeta">Added${e.createdBy ? ' by ' + (e.createdBy === ME ? 'you' : esc(who(e.createdBy))) : ''} ${addedAt(e)}${(e.groupId && store.getRecord('groups', e.groupId)) ? ' · ' + esc(store.getRecord('groups', e.groupId).name) : ''}</div></div>
     <div class="payer">${avatar(e.payer)}<div>${esc(who(e.payer))} paid ${money(e.amount)}</div></div>
     <div class="tree"><div class="tl">${esc(who(e.payer))} paid ${money(e.amount)}${own > 0 ? ` and ${e.payer === ME ? 'owe' : 'owes'} ${money(own)}` : ''}</div>${others}</div>
