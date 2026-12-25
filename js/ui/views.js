@@ -47,6 +47,18 @@ function effectEnd(effect) {
   return 'no balance';
 }
 
+/** The entry page's title: written on several lines it stays on several lines (older entries kept the lines in notes). */
+function titleLines(e) {
+  const own = String(e.description || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (own.length > 1) return { title: own.join('\n'), notes: e.notes === e.description ? '' : e.notes || '' };
+  const notes = String(e.notes || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const joined = notes.join(', ');
+  if (notes.length > 1 && (e.description === joined || (e.description.endsWith('…') && joined.startsWith(e.description.slice(0, -1))))) {
+    return { title: notes.join('\n'), notes: '' };
+  }
+  return { title: e.description, notes: e.notes || '' };
+}
+
 /** One line for lists: an imported multi-line description shows only its first line, then "…". */
 export function listTitle(e) {
   const lines = String(e.notes || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -368,6 +380,7 @@ export function friendView(id) {
 export function expenseView(id) {
   const e = store.getRecord('expenses', id);
   if (!e) return null;
+  const shown = titleLines(e);
   const c = cat(e.description, e.category);
   const own = (e.splits || {})[e.payer] || 0;
   const avatar = (pid) => (pid === ME ? '<div class="avatar mepie"></div>' : `<div class="avatar" style="${avatarStyle(pid)}">${esc(initial(who(pid)))}</div>`);
@@ -376,11 +389,11 @@ export function expenseView(id) {
   const body = `<div class="xhead" style="background:${c.bg}"><div class="xbar"><button class="iconbtn" data-act="back" aria-label="Back">${icon('back')}</button><span class="spacer"></span>
       <button class="iconbtn" data-act="delete-expense" data-id="${id}" aria-label="Delete">${icon('trash')}</button><button class="iconbtn" data-act="sheet" data-sheet="expense" data-id="${id}" aria-label="Edit">${icon('edit')}</button></div>
       <div class="xicon">${icon(c.icon, 54)}</div></div>
-    <div class="xt"><div class="xtitle" style="white-space:pre-line">${esc(e.description)}</div><div class="xamt">${money(e.amount)}</div>
+    <div class="xt"><div class="xtitle" style="white-space:pre-line">${esc(shown.title)}</div><div class="xamt">${money(e.amount)}</div>
       <div class="xmeta">Added${e.createdBy ? ' by ' + (e.createdBy === ME ? 'you' : esc(who(e.createdBy))) : ''} ${addedAt(e)}${(e.groupId && store.getRecord('groups', e.groupId)) ? ' · ' + esc(store.getRecord('groups', e.groupId).name) : ''}</div></div>
     <div class="payer">${avatar(e.payer)}<div>${esc(who(e.payer))} paid ${money(e.amount)}</div></div>
     <div class="tree"><div class="tl">${esc(who(e.payer))} paid ${money(e.amount)}${own > 0 ? ` and ${e.payer === ME ? 'owe' : 'owes'} ${money(own)}` : ''}</div>${others}</div>
-    ${e.notes ? `<div class="xnotes">${esc(e.notes).replace(/\n/g, '<br>')}</div>` : ''}`;
+    ${shown.notes ? `<div class="xnotes">${esc(shown.notes).replace(/\n/g, '<br>')}</div>` : ''}`;
   return { bar: '', body, fab: false };
 }
 
