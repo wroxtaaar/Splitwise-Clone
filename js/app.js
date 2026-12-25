@@ -349,6 +349,9 @@ document.addEventListener('click', async (e) => {
     case 'delete-expense':
       if (await confirmDialog('Delete this expense?')) { store.removeRecord('expenses', d.id); toast('Expense deleted. Undo it in Activity'); }
       break;
+    case 'share-group':
+      await shareGroupImage();
+      break;
     case 'delete-group':
       if (await confirmDialog('Delete this group and all of its expenses and payments?')) {
         store.removeGroup(d.id);
@@ -441,6 +444,58 @@ document.addEventListener('change', async (e) => {
     toast('Backup restored');
   } catch { toast('That file is not a valid backup'); }
 });
+
+/** A picture of the open group page (who owes what, newest entries first) to send on WhatsApp. */
+async function shareGroupImage() {
+  const q = (sel, root = document) => root.querySelector(sel);
+  const title = q('.banner h1')?.textContent.trim() || 'Group';
+  const summary = [...document.querySelectorAll('.sumline > div')].map((el) => ({ text: el.textContent.trim(), color: getComputedStyle(q('.pos, .neg', el) || el).color }));
+  const lines = [];
+  for (const el of document.querySelectorAll('.group-expenses > .month, .group-expenses > .row')) {
+    if (lines.length >= 40) break;
+    if (el.classList.contains('month')) { lines.push({ month: el.textContent.trim() }); continue; }
+    const end = q('.end', el);
+    lines.push({
+      date: q('.datebox', el)?.innerText.replace(/\s+/g, ' ').trim() || '',
+      title: q('.title', el)?.textContent.trim() || '',
+      sub: q('.sub', el)?.textContent.trim() || '',
+      end: end?.innerText.replace(/\s+/g, ' ').trim() || '',
+      color: end ? getComputedStyle(q('b', end) || end).color : '#000',
+    });
+  }
+  const W = 720, pad = 28, rowH = 74, headH = 70 + summary.length * 44 + 20;
+  const H = headH + lines.reduce((n, l) => n + (l.month ? 46 : rowH), 0) + pad;
+  const scale = 2, canvas = document.createElement('canvas');
+  canvas.width = W * scale; canvas.height = H * scale;
+  const c = canvas.getContext('2d');
+  c.scale(scale, scale);
+  const font = (w, px) => { c.font = `${w} ${px}px system-ui, -apple-system, Roboto, sans-serif`; };
+  const fit = (text, max) => { let t = text; while (t.length > 3 && c.measureText(t).width > max) t = t.slice(0, -2); return t === text ? t : t.trimEnd() + '…'; };
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#1ec2a0'; c.fillRect(0, 0, W, 64);
+  c.fillStyle = '#fff'; font(700, 26); c.textBaseline = 'middle'; c.fillText(title, pad, 33);
+  let y = 64 + 12;
+  for (const s of summary) { c.fillStyle = s.color; font(600, 24); c.fillText(fit(s.text, W - 2 * pad), pad, y + 22); y += 44; }
+  y += 8;
+  for (const l of lines) {
+    if (l.month) { c.fillStyle = '#6b7280'; font(600, 18); c.fillText(l.month, pad, y + 28); y += 46; continue; }
+    c.fillStyle = '#374151'; font(600, 16); c.fillText(l.date, pad, y + rowH / 2);
+    c.fillStyle = '#111827'; font(600, 21); c.fillText(fit(l.title, 380), pad + 70, y + 26);
+    c.fillStyle = '#6b7280'; font(400, 15); c.fillText(fit(l.sub, 380), pad + 70, y + 52);
+    c.fillStyle = l.color; font(700, 20); c.textAlign = 'right'; c.fillText(fit(l.end, 230), W - pad, y + rowH / 2); c.textAlign = 'left';
+    c.strokeStyle = '#e5e7eb'; c.beginPath(); c.moveTo(pad, y + rowH - 1); c.lineTo(W - pad, y + rowH - 1); c.stroke();
+    y += rowH;
+  }
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const file = new File([blob], `${title.replace(/\W+/g, '-')}.png`, { type: 'image/png' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (err) { if (err.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Picture saved');
+}
 
 async function exportBackup() {
   const json = JSON.stringify({ app: 'splits', version: 3, exportedAt: new Date().toISOString(), ...store.snapshot() }, null, 2);

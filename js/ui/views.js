@@ -343,6 +343,7 @@ export function groupView(id) {
     <div class="pills" aria-label="Group actions">
       <button data-act="sheet" data-sheet="settle" data-group="${id}">Settle up</button>
       ${real ? `<button data-act="sheet" data-sheet="members" data-id="${id}">${icon('users', 16)} People</button>` : ''}
+      <button data-act="share-group">Share</button>
     </div>
     <div class="content group-expenses">${paged(items, (chunk, prev) => timeline(chunk, false, false, prev))}${items.length ? '' : empty('Nothing here yet', 'Tap Add expense to add the first one.')}
     ${real ? `<div class="btn-row" style="margin-top:18px"><button class="btn danger block" data-act="delete-group" data-id="${id}">Delete group</button></div>` : ''}</div>`;
