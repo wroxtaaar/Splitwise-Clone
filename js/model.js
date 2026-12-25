@@ -10,7 +10,7 @@ export function personName(id, { you = 'You' } = {}) {
 }
 
 export const friends = () => store.people().filter((p) => p.id !== ME).sort((a, b) => a.name.localeCompare(b.name));
-export const allGroups = () => store.groups().sort((a, b) => a.name.localeCompare(b.name));
+export const allGroups = () => store.groups().filter((g) => (g.members || []).includes(ME)).sort((a, b) => a.name.localeCompare(b.name));
 
 export function scope(groupId) {
   const match = (g) => (groupId === NO_GROUP ? !g : g === groupId);
