@@ -379,7 +379,7 @@ export function friendView(id) {
 
 export function expenseView(id) {
   const e = store.getRecord('expenses', id);
-  if (!e) return null;
+  if (!e || !m.canSeeExpense(e)) return null;
   const shown = titleLines(e);
   const c = cat(e.description, e.category);
   const own = (e.splits || {})[e.payer] || 0;
@@ -417,7 +417,7 @@ export function searchResults(query) {
   if (!q) return '';
   const g = m.allGroups().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="group" data-id="${x.id}"><div class="art small" style="${artStyle(x.id)}">${icon('users', 22)}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
   const f = m.friends().filter((x) => x.name.toLowerCase().includes(q)).map((x) => `<button class="row" data-act="open" data-view="friend" data-id="${x.id}"><div class="avatar" style="${avatarStyle(x.id)}">${esc(initial(x.name))}</div><div class="main"><div class="title">${esc(x.name)}</div></div></button>`);
-  const e = store.expenses().filter((x) => x.description.toLowerCase().includes(q) || (x.notes || '').toLowerCase().includes(q)).sort(m.byRecent).slice(0, 30).map((x) => expenseRow(x, { selectable: false }));
+  const e = m.visibleExpenses().filter((x) => x.description.toLowerCase().includes(q) || (x.notes || '').toLowerCase().includes(q)).sort(m.byRecent).slice(0, 30).map((x) => expenseRow(x, { selectable: false }));
   const section = (t, a) => (a.length ? `<div class="section-title">${t}</div>${a.join('')}` : '');
   return section('Groups', g) + section('Friends', f) + section('Expenses', e) || empty('No matches', 'Try a different word.');
 }
