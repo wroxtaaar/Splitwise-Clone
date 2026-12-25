@@ -14,14 +14,18 @@ export const allGroups = () => store.groups().filter((g) => (g.members || []).in
 
 // Non-group expenses are private to the account that added them. Records predating
 // createdBy remain visible for backwards compatibility because their author is unknown.
-export const canSeeExpense = (e) => !!e.groupId || !e.createdBy || e.createdBy === ME;
+// An entry in a group is for that group's members only; a group the record names but that is unknown here stays visible.
+const inMyGroup = (gid) => { const g = store.getRecord('groups', gid); return !g || (g.members || []).includes(ME); };
+export const canSeeExpense = (e) => (e.groupId ? inMyGroup(e.groupId) : !e.createdBy || e.createdBy === ME);
+export const canSeeSettlement = (s) => !s.groupId || inMyGroup(s.groupId);
 export const visibleExpenses = () => store.expenses().filter(canSeeExpense);
+export const visibleSettlements = () => store.settlements().filter(canSeeSettlement);
 
 export function scope(groupId) {
   const match = (g) => (groupId === NO_GROUP ? !g : g === groupId);
   return {
     expenses: visibleExpenses().filter((e) => match(e.groupId)),
-    settlements: store.settlements().filter((s) => match(s.groupId)),
+    settlements: visibleSettlements().filter((s) => match(s.groupId)),
   };
 }
 
@@ -46,7 +50,7 @@ export const personalGroupIds = () => new Set(store.groups().filter(isPersonalGr
 export function overall() {
   const personal = personalGroupIds();
   const counted = (r) => !(r.groupId && personal.has(r.groupId));
-  const balances = myBalances(visibleExpenses().filter(counted), store.settlements().filter(counted));
+  const balances = myBalances(visibleExpenses().filter(counted), visibleSettlements().filter(counted));
   let owed = 0;
   let owe = 0;
   for (const v of Object.values(balances)) { if (v > 0) owed += v; else owe += -v; }
@@ -99,7 +103,7 @@ export function friendLedger(friendId) {
       : 0;
     if (effect !== 0) items.push({ kind: 'expense', record: e, effect });
   }
-  for (const s of store.settlements()) {
+  for (const s of visibleSettlements()) {
     if (s.from === friendId && s.to === ME) items.push({ kind: 'settlement', record: s, effect: -s.amount });
     else if (s.from === ME && s.to === friendId) items.push({ kind: 'settlement', record: s, effect: s.amount });
   }
@@ -118,8 +122,8 @@ export const byRecent = (a, b) =>
 export function activityFeed() {
   const items = [
     ...visibleExpenses().map((record) => ({ kind: 'expense', record, at: record.createdAt || record.updatedAt || 0 })),
-    ...store.settlements().map((record) => ({ kind: 'settlement', record, at: record.createdAt || record.updatedAt || 0 })),
-    ...store.activityLog().map((record) => ({ kind: 'log', record, at: record.at || record.createdAt || 0 })),
+    ...visibleSettlements().map((record) => ({ kind: 'settlement', record, at: record.createdAt || record.updatedAt || 0 })),
+    ...store.activityLog().filter((l) => !(l.rec || l.record || {}).groupId || inMyGroup((l.rec || l.record).groupId)).map((record) => ({ kind: 'log', record, at: record.at || record.createdAt || 0 })),
   ];
   return items.sort((a, b) => b.at - a.at);
 }
